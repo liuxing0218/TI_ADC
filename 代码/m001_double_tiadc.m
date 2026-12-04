@@ -4,7 +4,7 @@ close all;
 
 % 参数设置
 W = 10;               %ADC位宽
-fin = 1e6;
+fin = 1e6;            %输入信号频率1MHz
 M = 23;               %采样周期数
 N = 1024;             %N点FFT
 fs = N * fin / M;     %44.5MHz
@@ -22,7 +22,7 @@ y1 = round(y1/LSB)*LSB;
 y2 = round(y2/LSB)*LSB;
 
 % 合并序列
-y = zeros(1,N);
+y = zeros([1,N]);
 for i = 1:N/2
     y(2*i-1) = y1(i);
     y(2*i) = y2(i);
@@ -37,7 +37,7 @@ F = fft(y);
 F = F(1:N/2);
 F_dB = 20*log10(abs(F)+1e-5);   %每个频点加1e-5底噪(-100dB),频谱更容易观察
 F_dB = F_dB - max(F_dB);
-subplot(212);plot(k,F_dB);xlabel("k");ylabel("F");title("频谱");
+subplot(212);plot(k,F_dB);xlabel("k");ylabel("F(dB)");title("理想频谱");xlim([-10,N/2+100]);
 
 
 % 计算SNDR
