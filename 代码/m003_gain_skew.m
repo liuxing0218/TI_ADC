@@ -35,9 +35,6 @@ for i = 1:N/2
     y(2*i) = y2(i);
 end    
 
-% % 画时域
-% n = 0:1:(N-1);
-% subplot(211);plot(n,y);xlabel("n");ylabel("y");title("合并后的序列");
 % 画频域
 k = 0:1:(N/2-1);
 F = fft(y);
