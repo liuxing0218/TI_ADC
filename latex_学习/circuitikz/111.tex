@@ -1,0 +1,12 @@
+\documentclass[border=3mm]{standalone} % 使用standalone类，只生成图片大小文档
+\usepackage{circuitikz}
+
+
+
+\begin{document}
+\begin{circuitikz}
+    % 你的电路图代码将写在这里
+    \draw (0,0) to[V, l=$5V$] (0,2) -- (2,2) to[R, l=$1k\Omega$] (2,0) -- (0,0);
+
+\end{circuitikz}
+\end{document}
