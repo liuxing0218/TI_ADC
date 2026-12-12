@@ -17,7 +17,7 @@ gain1 = 1;
 gain2 = 1 + 0.002;     %增益失配量0.02
 
 bw_fc1 = 5e6;          %通道1的截至频率
-bw_fc2 = 6e6;          %通道2的截至频率
+bw_fc2 = 5.1e6;          %通道2的截至频率
 
 % 双通道采样序列
 t1 = 0:2*Ts:(N-2)*Ts;
@@ -74,7 +74,8 @@ while 1
             fprintf("ENOB:%f\n",ENOB);
             
             clf;
-            plot(f,F_dB,'b');title(sprintf("无失配\\_频谱( fs = %.2fMHz, SNDR = %.2fdB, ENOB = %.2f )",fs*1e-6,SNDR,ENOB));
+            plot(f,F_dB,'b');
+            title(sprintf("%d位%.2fMHzTI\\_ADC: none\\_skew-频谱(SNDR = %.2fdB, ENOB = %.2f)", W, fs*1e-6,SNDR, ENOB));
             % 显示范围
             xlim([0, fs/2*1e-6]);
             ylim([-120, 5]);
@@ -89,7 +90,7 @@ while 1
             ylabel('幅度 (dBc)');
             hold on;
 
-            plot(fin*10^(-6),F_dB(M+1),"ro");text(fin*10^-6,F_dB(M+1)+4,sprintf("f_{in}(%.2fMHz)",fin*10^(-6)),'Color','red');grid on;
+            plot(fin*10^(-6),F_dB(M+1),"ro");text(fin*10^-6,F_dB(M+1)+4,sprintf("f_{in} = (%.2f MHz, %.2f dBc)",fin*10^(-6), F_dB(M+1)),'Color','red');grid on;
 
         % ------------------------------------offset失配------------------------------------------
         case 2
@@ -134,7 +135,8 @@ while 1
             fprintf("ENOB:%f\n",ENOB);
             
             clf;
-            plot(f,F_dB,'b');title(sprintf("offset\\_skew-频谱( fs=%.2fMHz, SNDR = %.2fdB, ENOB = %.2f )",fs*1e-6,SNDR,ENOB));
+            plot(f,F_dB,'b');
+            title(sprintf("%d位%.2fMHzTI\\_ADC: offset\\_skew-频谱( SNDR = %.2fdB, ENOB = %.2f )", W, fs*1e-6,SNDR, ENOB));
              % 显示范围
             xlim([0, fs*1e-6]);
             ylim([-120, 5]);
@@ -152,8 +154,8 @@ while 1
             plot(0,F_dB(0+1),"r^");text(0,F_dB(0+1)+4,sprintf("直流杂散"),'Color','red');hold on;
             plot(fs/2*10^-6,F_dB(N/2+1),"r^");text(fs/2*10^-6,F_dB(N/2+1)+4,sprintf("skew(%.2fMHz)",fs/2*10^-6),'Color','red');hold on;
             plot((N-M)*fs/N*10^-6,F_dB(N-M+1),'ro');text((N-M)*fs/N*10^-6,F_dB(N-M+1)+4,sprintf("f_{in}镜像(%.2fMHz)",(N-M)*fs/N*1e-6),'Color','red');hold on;
-            h1 = xline(0,'--g',DisplayName=sprintf("理论杂散位置( %.2fMHZ和%.2fMHz )",0,fs/2*10^-6));hold on;
-            xline(fs/2*10^-6,'--g',DisplayName="理论杂散位置");
+            h1 = xline(0,'--',Color=[0.35 0.35 0.35],DisplayName=sprintf("理论杂散位置( %.2fMHz和%.2fMHz )",0,fs/2*10^-6));hold on;
+            xline(fs/2*10^-6,'--',Color=[0.35 0.35 0.35],DisplayName="理论杂散位置");
             legend(h1);grid on;
         % ------------------------------------gain失配------------------------------------------
         case 3
@@ -195,7 +197,8 @@ while 1
             fprintf("ENOB:%f\n",ENOB);
             
             clf;
-            plot(f,F_dB,'b');title(sprintf("gain\\_skew-频谱( fs=%.2fMHz, SNDR = %.2fdB, ENOB = %.2f )",fs*1e-6,SNDR,ENOB));
+            plot(f,F_dB,'b');
+            title(sprintf("%d位%.2fMHzTI\\_ADC: gain\\_skew-频谱(SNDR = %.2fdB, ENOB = %.2f)", W, fs*1e-6,SNDR, ENOB));
              % 显示范围
             xlim([0, fs/2*1e-6]);
             ylim([-120, 5]);
@@ -209,10 +212,13 @@ while 1
             xlabel('频率 (MHz)');
             ylabel('幅度 (dBc)');
             hold on;
-            plot(fin*10^(-6),F_dB(M+1),"ro");text(fin*10^-6,F_dB(M+1)+4,sprintf("f_{in}(%.2fMHz)",fin*10^(-6)),'Color','red');hold on;
-            plot((fs/2-fin)*10^-6,F_dB(N/2-M+1),"r^");text((fs/2-fin)*10^-6,F_dB(N/2-M+1)+4,sprintf("skew(%.2fMHz)",(fs/2-fin)*10^-6),'Color','red');hold on;
-            h2 = xline((fs/2-fin)*10^-6,'--g',DisplayName=sprintf("理论杂散位置( %.2fMHz )",(fs/2-fin)*10^-6));hold on;
-            legend(h2);grid on;
+            plot(fin*10^(-6),F_dB(M+1),"ro");text(fin*10^-6,F_dB(M+1)+4,sprintf("f_{in} = (%.2f MHz, %.2f dBc)",fin*10^(-6),F_dB(M+1)),'Color','red');hold on;
+            plot((fs/2-fin)*10^-6,F_dB(N/2-M+1),"r^");text((fs/2-fin)*10^-6,F_dB(N/2-M+1)+4,sprintf("skew = (%.2f MHz, %.2f dBc)",(fs/2-fin)*10^-6,F_dB(N/2-M+1)),'Color','red','HorizontalAlignment','right');hold on;
+            h = xline((fs/2-fin)*1e-6, "--", ...
+                    Color=[0.35 0.35 0.35], ...
+                    LineWidth=1,...
+                    DisplayName="理论杂散位置");
+            legend(h);
 
         % ------------------------------------带宽失配--------------------------------------------
         case 4
@@ -256,7 +262,7 @@ while 1
             fprintf("ENOB:%f\n",ENOB);
             
             clf;
-            plot(f,F_dB,'b');title(sprintf("bandwidth\\_skew-频谱( fs=%.2fMHz, SNDR = %.2fdB, ENOB = %.2f )",fs*1e-6,SNDR,ENOB));
+            plot(f,F_dB,'b');title(sprintf("%d位%.2fMHz TI\\_ADC: bandwidth\\_skew-频谱(SNDR = %.2fdB, ENOB = %.2f)", W, fs*1e-6,SNDR, ENOB));
              % 显示范围
             xlim([0, fs/2*1e-6]);
             ylim([-120, 5]);
@@ -271,10 +277,13 @@ while 1
             ylabel('幅度 (dBc)');
             hold on;
 
-            plot(fin*10^(-6),F_dB(M+1),"ro");text(fin*10^-6,F_dB(M+1)+4,sprintf("f_{in}(%.2fMHz)",fin*10^(-6)),'Color','red');hold on;
-            plot((fs/2-fin)*10^-6,F_dB(N/2-M+1),"r^");text((fs/2-fin)*10^-6,F_dB(N/2-M+1)+4,sprintf("skew(%.2fMHz)",(fs/2-fin)*10^-6),'Color','red','HorizontalAlignment', 'right');hold on;
-            h2 = xline((fs/2-fin)*10^-6,'--g',DisplayName=sprintf("理论杂散位置( %.2fMHz )",(fs/2-fin)*10^-6));hold on;
-            legend(h2);
+            plot(fin*10^(-6),F_dB(M+1),"ro");text(fin*10^-6,F_dB(M+1)+4,sprintf("f_{in} = (%.2f MHz, %.2f dBc)",fin*10^(-6),F_dB(M+1)),'Color','red');hold on;
+            plot((fs/2-fin)*10^-6,F_dB(N/2-M+1),"r^");text((fs/2-fin)*10^-6,F_dB(N/2-M+1)+4,sprintf("skew = (%.2f MHz, %.2f dBc)",(fs/2-fin)*10^-6,F_dB(N/2-M+1)),'Color','red','HorizontalAlignment', 'right');hold on;
+            h = xline((fs/2-fin)*1e-6, "--", ...
+                    Color=[0.35 0.35 0.35], ...
+                    LineWidth=1,...
+                    DisplayName="理论杂散位置");
+            legend(h);
             grid on;
 
         % ------------------------------------退出--------------------------------------------
