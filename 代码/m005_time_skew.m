@@ -26,8 +26,14 @@ ch2 = cos(2*pi*fin*t2_err);
 
 % ------------------------- 量化 & 拼接 -------------------------
 LSB = 2 / 2^W;
-ch1 = round(ch1/LSB) * LSB;
-ch2 = round(ch2/LSB) * LSB;
+min_code = -2^(W-1);
+max_code = 2^(W-1) - 1;
+code1 = round(ch1/LSB);
+code2 = round(ch2/LSB);
+code1 = min(max(min_code, code1), max_code);
+code2 = min(max(min_code, code2), max_code);
+ch1 = code1 * LSB;
+ch2 = code2 * LSB;
 y_tiadc = zeros(1,N);
 y_tiadc(1:2:end) = ch1;
 y_tiadc(2:2:end) = ch2;
@@ -90,5 +96,3 @@ if ~isempty(infoText)
         'FontSize', 11, ...
         'Color', [0.25 0.25 0.25]);
 end
-
-
