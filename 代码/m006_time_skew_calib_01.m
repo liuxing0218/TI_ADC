@@ -40,29 +40,100 @@ y_tiadc = zeros(1,N);
 y_tiadc(1:2:end) = ch1;
 y_tiadc(2:2:end) = ch2;
 
-% ------------------------- 失配校准 -------------------------
-% 1.通道上采样
-ch1_upsam = zeros(1,N);                 
-ch2_upsam = zeros(1,N);
-ch1_upsam(1:2:end) = ch1;               
-ch2_upsam(2:2:end) = ch2;
-% 2.设计补偿滤波器H(z)和窗函数
-% 滤波器的单位脉冲响应: h[n]=-\frac{\sin\left(\pi\frac{\Delta
-% t}{T}\right)}{\pi\left(n-\frac{\Delta t}{T}\right)};
-d = tau_err / Ts;
-D = 14;
-n = -D:D;                                                                   % 29抽头实现FIR
-win = 0.5 + 0.5*cos(pi*n/D);                                                % Hann窗
-if(d==0)
-    h = double(n == 0);
-else
-    h = -sin(pi*d)./(pi*(n-d)).*win ;
-end
-% 3. 滤波器作用
-ch2_calib = filter(h, 1, [ch2_upsam, ch2_upsam]);                           % 这里的filter把h延迟了D个Ts(因为把h[-14]当成了h[0])
-ch1_delay = filter([zeros(1,D), 1], 1, [ch1_upsam, ch1_upsam]);             % 这里加上了z^(-D),相同的D个Ts的延迟
-y_calib = ch1_delay(N+1:2*N) + ch2_calib(N+1:2*N);
+% % ------------------------- 失配校准 -------------------------
+% % 1.通道上采样
+% ch1_upsam = zeros(1,N);                 
+% ch2_upsam = zeros(1,N);
+% ch1_upsam(1:2:end) = ch1;               
+% ch2_upsam(2:2:end) = ch2;
+% % 2.设计补偿滤波器H(z)和窗函数
+% % 滤波器的单位脉冲响应: h[n]=-\frac{\sin\left(\pi\frac{\Delta
+% % t}{T}\right)}{\pi\left(n-\frac{\Delta t}{T}\right)};
+% d = tau_err / Ts;
+% D = 14;
+% n = -D:D;                                                                   % 29抽头实现FIR
+% win = 0.5 + 0.5*cos(pi*n/D);                                                % Hann窗
+% if(d==0)
+%     h = double(n == 0);
+% else
+%     h = -sin(pi*d)./(pi*(n-d)).*win ;
+% end
+% % 3. 滤波器作用
+% % 把滤波器的输入信号复制一段，预热滤波器
+% ch2_calib = filter(h, 1, [ch2_upsam, ch2_upsam]);                           % 这里的filter把h延迟了D个Ts(因为把h[-14]当成了h[0])
+% ch1_delay = filter([zeros(1,D), 1], 1, [ch1_upsam, ch1_upsam]);             % 这里加上了z^(-D),相同的D个Ts的延迟
+% y_calib = ch1_delay(N+1:2*N) + ch2_calib(N+1:2*N);
+% 
+% % ------------------------- 时偏校准 -------------------------
+% det_input = y_tiadc;
+% det_input = [det_input, det_input];                                         % 输入信号复制一段预热滤波器
+% idx = 0:numel(det_input)-1;
+% 
+% % 1.预滤波
+% det_pre = filter([1, 0, 1], 1, det_input);
+% 
+% % 2.斩波*(-1^n)
+% det_chopped = det_pre .* (-1).^idx;
+% 
+% % 3.三抽头近似Hilbert(z^-1-z), 加一拍延迟变成因果滤波器(z^-2-1)
+% det_hilbert = filter([-1, 0, 1], 1, det_chopped);
+% det_ref = filter([0, 1], 1, det_pre);                                       % 给参考支路加相同延迟
+% 
+% % 4.相乘获取检测误差
+% det_err = det_ref .* det_hilbert;
+% det_mean = mean(det_err(N+1:2*N));
+% 
+% fprintf('时偏检测均值 = %+.6e\n', det_mean);
 
+% ------------------------- 时序失配检测加校准 -------------------------
+% 
+% 1.通道上采样
+y1 = zeros(1,N);
+y2 = zeros(1,N);
+y1(1:2:end) = ch1;
+y2(2:2:end) = ch2;
+
+% 2.迭代进行检测加校准
+n_updates = 60;
+d_arr = zeros(1, n_updates+1);  % 60 次更新对应初值和 60 个新估计值
+err_arr = zeros(1, n_updates+1);  % 保存每个估计值对应的检测均值
+D = 14;
+n = -D:D;                                                                   % 29抽头滤波器
+win = 0.5 + 0.5*cos(pi*n/D);
+step = 2;                                                                   % 分块更新步长
+for iter = 1:n_updates+1
+    d_hat = d_arr(iter);                                                    
+    % 进行补偿(首次用0补偿)
+    if(d_hat == 0)
+        h = double(n == 0);
+    else
+        h = -sin(pi*d_hat) ./ (pi*(n-d_hat)) .* win;                        % 补偿滤波器
+    end
+
+    y2_filtered = filter(h, 1, [y2, y2]);                                   % 每轮都用原始采样重新补偿
+    y1_delay = filter([zeros(1, D), 1], 1, [y1, y1]);                       % 对通道一添加和通道二相同的延迟，每轮不变
+
+    y_calib = y2_filtered(N+1:2*N) + y1_delay(N+1:2*N);
+
+    % 检测时偏
+    det_input = y_calib;
+    det_input = [det_input, det_input];
+    idx = 0:2*N-1;
+
+    det_pre = filter([1, 0, 1], 1, det_input);                              % 预滤波
+    det_chopped = det_pre .* (-1) .^ idx;                                   % 斩波
+    det_hilbert = filter([-1, 0, 1], 1, det_chopped);                       % 三抽头hilbert近似, 有一个单位延迟
+    det_ref = filter([0, 1], 1, det_pre);                                   % 增加相同的延迟
+
+    det_mean = mean(det_ref(N+1:2*N).*det_hilbert(N+1:2*N));                                  % 误差平均值
+    err_arr(iter) = det_mean;
+
+    % 更新时偏
+    if(iter<=n_updates)
+        d_arr(iter+1) = d_arr(iter) - step * det_mean;
+    end
+
+end    
 
 
 % ------------------------- FFT -------------------------
@@ -153,5 +224,12 @@ grid on;
 hold off;                                                    
 
 
-
+figure;
+plot(0:n_updates, 100*d_arr, 'b-', 'LineWidth', 1.5);
+hold on;
+yline(tau_percent, 'k--');
+xlabel('更新次数');
+ylabel('归一化时偏 (% T_s)');
+legend('估计时偏', '注入时偏', 'Location', 'best');
+grid on;
 
