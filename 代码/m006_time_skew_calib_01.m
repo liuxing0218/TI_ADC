@@ -10,13 +10,18 @@ clear; clc; close all;
 W = 10;                                                                     % ADC位宽
 fs = 1024 * 1e6 /  23;                                                      % 采样频率 (Hz)，这里是44.52MHz
 N = 1024;                                                                   % 采样的点数，也是FFT点数
-M = 23;                                                                     % 采样的输入信号的周期数
+M = 103;                                                                     % 采样的输入信号的周期数
 fin = M * fs / N;                                                           % 输入信号频率 (Hz)
 
 Ts = 1 / fs;
 
+% 注入时偏参数
 tau_percent = 1;                                                            % 时偏占 Ts 的 1%
 tau_err = (tau_percent / 100) * Ts;                                         % 转换为秒
+
+% 校准时偏参数
+step = 0.2;                                                                 % 更新步长
+n_updates = 400;                                                            % 迭代轮次
 
 % ------------------------- 采样 -------------------------
 t1 = 0:2*Ts:(N-2)*Ts;
@@ -40,50 +45,6 @@ y_tiadc = zeros(1,N);
 y_tiadc(1:2:end) = ch1;
 y_tiadc(2:2:end) = ch2;
 
-% % ------------------------- 失配校准 -------------------------
-% % 1.通道上采样
-% ch1_upsam = zeros(1,N);                 
-% ch2_upsam = zeros(1,N);
-% ch1_upsam(1:2:end) = ch1;               
-% ch2_upsam(2:2:end) = ch2;
-% % 2.设计补偿滤波器H(z)和窗函数
-% % 滤波器的单位脉冲响应: h[n]=-\frac{\sin\left(\pi\frac{\Delta
-% % t}{T}\right)}{\pi\left(n-\frac{\Delta t}{T}\right)};
-% d = tau_err / Ts;
-% D = 14;
-% n = -D:D;                                                                   % 29抽头实现FIR
-% win = 0.5 + 0.5*cos(pi*n/D);                                                % Hann窗
-% if(d==0)
-%     h = double(n == 0);
-% else
-%     h = -sin(pi*d)./(pi*(n-d)).*win ;
-% end
-% % 3. 滤波器作用
-% % 把滤波器的输入信号复制一段，预热滤波器
-% ch2_calib = filter(h, 1, [ch2_upsam, ch2_upsam]);                           % 这里的filter把h延迟了D个Ts(因为把h[-14]当成了h[0])
-% ch1_delay = filter([zeros(1,D), 1], 1, [ch1_upsam, ch1_upsam]);             % 这里加上了z^(-D),相同的D个Ts的延迟
-% y_calib = ch1_delay(N+1:2*N) + ch2_calib(N+1:2*N);
-% 
-% % ------------------------- 时偏校准 -------------------------
-% det_input = y_tiadc;
-% det_input = [det_input, det_input];                                         % 输入信号复制一段预热滤波器
-% idx = 0:numel(det_input)-1;
-% 
-% % 1.预滤波
-% det_pre = filter([1, 0, 1], 1, det_input);
-% 
-% % 2.斩波*(-1^n)
-% det_chopped = det_pre .* (-1).^idx;
-% 
-% % 3.三抽头近似Hilbert(z^-1-z), 加一拍延迟变成因果滤波器(z^-2-1)
-% det_hilbert = filter([-1, 0, 1], 1, det_chopped);
-% det_ref = filter([0, 1], 1, det_pre);                                       % 给参考支路加相同延迟
-% 
-% % 4.相乘获取检测误差
-% det_err = det_ref .* det_hilbert;
-% det_mean = mean(det_err(N+1:2*N));
-% 
-% fprintf('时偏检测均值 = %+.6e\n', det_mean);
 
 % ------------------------- 时序失配检测加校准 -------------------------
 % 
@@ -94,13 +55,13 @@ y1(1:2:end) = ch1;
 y2(2:2:end) = ch2;
 
 % 2.迭代进行检测加校准
-n_updates = 60;
+
 d_arr = zeros(1, n_updates+1);  % 60 次更新对应初值和 60 个新估计值
 err_arr = zeros(1, n_updates+1);  % 保存每个估计值对应的检测均值
 D = 14;
 n = -D:D;                                                                   % 29抽头滤波器
 win = 0.5 + 0.5*cos(pi*n/D);
-step = 2;                                                                   % 分块更新步长
+                                                                 % 分块更新步长
 for iter = 1:n_updates+1
     d_hat = d_arr(iter);                                                    
     % 进行补偿(首次用0补偿)
@@ -231,5 +192,7 @@ yline(tau_percent, 'k--');
 xlabel('更新次数');
 ylabel('归一化时偏 (% T_s)');
 legend('估计时偏', '注入时偏', 'Location', 'best');
+title(sprintf("时偏估计曲线(fin= %.2fMHz, fs= %.2fMHz, tau\\_err= %.2f%%Ts)", fin*1e-6, fs*1e-6, tau_percent));
+xticks(0:50:n_updates+50);
 grid on;
 
