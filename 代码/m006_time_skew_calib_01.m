@@ -8,12 +8,11 @@ clear; clc; close all;
 
 %% 参数设置
 W = 10;                                                                     % ADC位宽
-fs = 1024 * 1e6 /  23;                                                      % 采样频率 (Hz)，这里是44.52MHz
+fs = 1024 * 1e6 /  23;                                                      % 采样频率 (Hz)，这里是44.52MHz，固定下来
+Ts = 1 / fs;
 N = 1024;                                                                   % 采样的点数，也是FFT点数
 M = 103;                                                                     % 采样的输入信号的周期数
-fin = M * fs / N;                                                           % 输入信号频率 (Hz)
-
-Ts = 1 / fs;
+fin = M * fs / N;                                                           % 输入信号频率 (Hz)，通过改变M和N来改变输入信号频率
 
 % 注入时偏参数
 tau_percent = 1;                                                            % 时偏占 Ts 的 1%
@@ -61,7 +60,7 @@ err_arr = zeros(1, n_updates+1);  % 保存每个估计值对应的检测均值
 D = 14;
 n = -D:D;                                                                   % 29抽头滤波器
 win = 0.5 + 0.5*cos(pi*n/D);
-                                                                 % 分块更新步长
+                                                                            % 分块更新步长
 for iter = 1:n_updates+1
     d_hat = d_arr(iter);                                                    
     % 进行补偿(首次用0补偿)
@@ -189,10 +188,12 @@ figure;
 plot(0:n_updates, 100*d_arr, 'b-', 'LineWidth', 1.5);
 hold on;
 yline(tau_percent, 'k--');
+
+title(sprintf("时偏估计曲线(fin= %.2fMHz, fs= %.2fMHz, tau\\_err= %.2f%%Ts)", fin*1e-6, fs*1e-6, tau_percent));
+legend('估计时偏', '注入时偏', 'Location', 'best');
 xlabel('更新次数');
 ylabel('归一化时偏 (% T_s)');
-legend('估计时偏', '注入时偏', 'Location', 'best');
-title(sprintf("时偏估计曲线(fin= %.2fMHz, fs= %.2fMHz, tau\\_err= %.2f%%Ts)", fin*1e-6, fs*1e-6, tau_percent));
 xticks(0:50:n_updates+50);
 grid on;
 
+hold off;
