@@ -18,7 +18,7 @@ M = 103*512+1;                                                              % �
 fin = M * fs / N;                                                           % 输入信号频率 (Hz)，通过改变M和N来改变输入信号频率
 
 % 失配参数
-tau_percent = 1;
+tau_percent = -1;
 tau_err = (tau_percent / 100) * Ts;
 
 % 校准参数
